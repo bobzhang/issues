@@ -1,0 +1,62 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/os_error",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+}
+----
+
+///|
+async fn find_scrut_dir(start : String) -> String? {
+  let mut dir = start
+  for ;; {
+    let candidate = "\{dir}/tests/scrut"
+    if @fs.exists(candidate) {
+      return Some(candidate)
+    }
+    let parent = @path.Path(dir).dirname().to_string()
+    if parent == dir {
+      return None
+    }
+    dir = parent
+  }
+}
+
+///|
+async fn default_scrut_dir() -> String {
+  if @env.args() is [program, ..] {
+    let resolved : String? = Some(@fs.realpath(program)) catch { _ => None }
+    if resolved is Some(path) {
+      if find_scrut_dir(@path.Path(path).dirname().to_string()) is Some(found) {
+        return found
+      }
+    }
+  }
+  find_scrut_dir(@fs.realpath(".")).unwrap_or("tests/scrut")
+}
+
+///|
+fn main {
+  let args = @env.args()[1:]
+  let scrut_args : Array[String] = ["test"]
+  if args.is_empty() {
+    scrut_args.push(default_scrut_dir())
+  } else {
+    scrut_args.append(args)
+  }
+  let result = @process.run("scrut", scrut_args) catch {
+    @os_error.OsError(NotFound, ..) => {
+      @stdio.stderr.text.write(
+        "scrut is not installed. Install it from https://github.com/facebookincubator/scrut.\n",
+      )
+      @env.exit(127)
+    }
+    err => raise err
+  }
+  if result.exit_code != 0 {
+    @env.exit(result.exit_code)
+  }
+}

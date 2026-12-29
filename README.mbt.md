@@ -144,5 +144,5 @@ CLI with a fresh SQLite database.
 Install Scrut, then run:
 
 ```bash
-scripts/test-scrut.sh
+moon run scripts/test-scrut.mbtx
 ```
