@@ -111,7 +111,7 @@ struct MarkdownTodo {
 }
 
 ///|
-async fn main {
+fn main {
   let command = cli_command()
   let matches = command.parse(env=@env.get_env_vars())
   guard matches.subcommand is Some((name, sub)) else {
