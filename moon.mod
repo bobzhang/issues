@@ -6,7 +6,6 @@ import {
   "moonbit-community/casefold@0.1.7",
   "moonbit-community/cmark@0.4.20",
   "moonbit-community/rabbita@0.18.0",
-  "moonbitlang/async@0.22.11",
   "moonbitlang/x@0.5.10",
 }
 
