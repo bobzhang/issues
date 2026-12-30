@@ -242,7 +242,7 @@ fn main {
     "import-markdown" => {
       let path = require_one(sub, "file")
       let parent_id = get_one(sub, "parent")
-      let source = @fs.read_file(path).text()
+      let source = @fs.read_text(path)
       let todos = markdown_todos_from_string(source)
       let report = import_markdown_todos(db, parent_id, todos)
       println(report)
@@ -1416,19 +1416,19 @@ async fn write_dashboard_files(db : String, out_dir : String) -> Unit {
   let graph = load_graph(db)
   let app_js_path = build_dashboard_app()
   @fs.mkdir(out_dir, recursive=true)
-  @fs.write_file(
+  @fs.write_text(
     "\{out_dir}/data.js",
     "window.__ISSUES_DATA__ = \{graph.to_json().stringify(indent=2)};\n",
     create_mode=CreateOrTruncate,
   )
-  @fs.write_file(
+  @fs.write_text(
     "\{out_dir}/index.html",
     dashboard_html(),
     create_mode=CreateOrTruncate,
   )
-  @fs.write_file(
+  @fs.write_binary(
     "\{out_dir}/app.js",
-    @fs.read_file(app_js_path),
+    @fs.read_binary(app_js_path),
     create_mode=CreateOrTruncate,
   )
 }
@@ -1436,16 +1436,16 @@ async fn write_dashboard_files(db : String, out_dir : String) -> Unit {
 ///|
 async fn serve_dashboard(db : String, host : String, port : Int32) -> Unit {
   init_db(db)
-  let app_js = @fs.read_file(build_dashboard_app()).text()
+  let app_js = @fs.read_text(build_dashboard_app())
   let addr = @socket.Addr::parse("\{host}:\{port}")
   let server = @http.Server(addr, reuse_addr=true, headers={
     "Cache-Control": "no-store",
   })
-  server.run_forever((request, body, conn) => {
+  server.run_forever((request, conn) => {
     let path = strip_query(request.path)
     match request.meth {
       Get => serve_dashboard_get(db, app_js, path, conn)
-      Post => serve_dashboard_post(db, path, body, conn)
+      Post => serve_dashboard_post(db, path, conn)
       _ =>
         send_text(
           conn, 405, "Method Not Allowed", "method not allowed\n", "text/plain",
@@ -1490,10 +1490,9 @@ async fn serve_dashboard_get(
 async fn serve_dashboard_post(
   db : String,
   path : String,
-  body : &@io.Reader,
   conn : @http.ServerConnection,
 ) -> Unit {
-  let json = @json.parse(body.read_all().text())
+  let json = @json.parse(conn.text.read_all())
   match path {
     "/api/body" => {
       let payload : BodyPayload = @json.from_json(json)
@@ -1543,19 +1542,23 @@ async fn send_text(
   body : String,
   content_type : String,
 ) -> Unit {
-  conn
-  ..send_response(code, reason, extra_headers={ "Content-Type": content_type })
-  ..write(body)
-  .end_response()
+  conn.send_response(code, reason, extra_headers={
+    "Content-Type": content_type,
+  })
+  conn.text.write(body)
+  conn.end_response()
 }
 
 ///|
 async fn build_dashboard_app() -> String {
-  let (code, _, stderr) = @process.collect_output("moon", [
-    "build", "--target", "js", "dashboard/app",
-  ])
-  if code != 0 {
-    cli_fail("failed to build dashboard/app: \{stderr.text()}")
+  let res = @process.run(
+    "moon",
+    ["build", "--target", "js", "dashboard/app"],
+    stdout=Discard,
+    stderr=Collect,
+  )
+  if res.exit_code != 0 {
+    cli_fail("failed to build dashboard/app: \{res.stderr_text()}")
   }
   "_build/js/debug/build/dashboard/app/app.js"
 }
@@ -1603,12 +1606,12 @@ async fn sqlite_exec(db : String, sql : String) -> String {
 
 ///|
 async fn sqlite_stdout_with_args(args : Array[String]) -> String {
-  let (code, stdout, stderr) = @process.collect_output("sqlite3", args)
-  if code != 0 {
-    let err = stderr.text()
+  let res = @process.run("sqlite3", args, stdout=Collect, stderr=Collect)
+  if res.exit_code != 0 {
+    let err = res.stderr_text()
     cli_fail("sqlite3 failed: \{err}")
   }
-  stdout.text()
+  res.stdout_text()
 }
 
 ///|
