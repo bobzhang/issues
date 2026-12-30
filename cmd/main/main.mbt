@@ -1554,6 +1554,7 @@ async fn build_dashboard_app() -> String {
   let res = @process.run(
     "moon",
     ["build", "--target", "js", "dashboard/app"],
+    stdout=Discard,
     stderr=Collect,
   )
   if res.exit_code != 0 {
