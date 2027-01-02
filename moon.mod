@@ -1,6 +1,6 @@
 name = "bobzhang/issues"
 
-version = "0.1.11"
+version = "0.1.12"
 
 import {
   "moonbit-community/casefold@0.1.7",
